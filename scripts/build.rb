@@ -21,7 +21,14 @@ module PAGBuild
 
   def run(*args, **options)
     puts "+ #{args.shelljoin}"
-    abort "Command failed: #{args.first}" unless system(*args, **options)
+    unless system(*args, **options)
+      log = options[:out]
+      if log.respond_to?(:path)
+        log.flush
+        warn File.readlines(log.path).last(50).join
+      end
+      abort "Command failed: #{args.first}"
+    end
   end
 
   def capture(*args, **options)
@@ -77,7 +84,7 @@ module PAGBuild
       dest = component_dir(c)
       FileUtils.mkdir_p(dest)
       # Export the pinned commit, never dirty files or upstream prebuilt vendor binaries.
-      exclusions = %w[assets test tests viewer exporter android mac ios win linux ohos web vendor resources]
+      exclusions = %w[assets test tests benchmarks examples viewer exporter android mac ios win linux ohos web vendor resources]
       entries = capture('git', '-C', checkout, 'ls-tree', '--name-only', revision).lines.map(&:strip)
       selected = entries.reject { |e| exclusions.include?(e) }
       # Apple sources and privacy files are retained: platform implementations live under src/.
@@ -135,6 +142,9 @@ module PAGBuild
 
   def notices
     assert_sources
+    code_files = Dir.glob(SOURCES + '/**/*.{h,c,cpp,cc,m,mm,js,rb}').reject { |f| f.include?('/third_party/out/') }
+    copyleft = /GNU (?:Lesser |Affero )?General Public License|SPDX-License-Identifier:.*\b(?:GPL|LGPL|AGPL)-/i
+    abort 'Copyleft source requires review before distribution' if code_files.any? { |f| File.read(f).match?(copyleft) }
     dest = ROOT + '/dist/licensing'
     FileUtils.mkdir_p(dest)
     pag = File.read(SOURCES + '/libpag/LICENSE.txt')
@@ -145,7 +155,7 @@ module PAGBuild
       File.read(SOURCES + '/tgfx/third_party/highway/LICENSE'), File.read(SOURCES + '/tgfx/third_party/highway/LICENSE-BSD3'),
       File.read(SOURCES + '/tgfx/third_party/concurrentqueue/LICENSE.md')]
     File.write(dest + '/THIRD-PARTY-LICENSES.txt', texts.map(&:strip).join("\n\n--------------------\n\n") + "\n")
-    write_json(dest + '/SOURCES.json', CONFIG.merge('modifications' => ['vendor_tools source-root workaround', 'Highway tests/examples/contrib disabled', 'C-compatible pag_types.h includes', 'packaged extension header include paths adjusted'], 'excluded_runtime_dependencies' => %w[ffavc FFmpeg Qt libavc FreeType HarfBuzz RTTR libwebp libjpeg-turbo libpng zlib ANGLE SwiftShader Inspector FlatBuffers]))
+    write_json(dest + '/SOURCES.json', CONFIG.merge('modifications' => ['vendor_tools source-root workaround', 'Highway tests/examples/contrib disabled', 'C-compatible pag_types.h includes, guarded C++ initializers and decoder typedef', 'packaged extension header include paths adjusted'], 'excluded_runtime_dependencies' => %w[ffavc FFmpeg Qt libavc FreeType HarfBuzz RTTR libwebp libjpeg-turbo libpng zlib ANGLE SwiftShader Inspector FlatBuffers]))
     File.write(dest + '/SOURCE-NOTICE.txt', "Unofficial libpag build maintained by HaishinKit. No Tencent endorsement.\nExact source revisions and modifications: SOURCES.json.\nThe source archive includes selected build sources and original notices, but omits assets, samples, test suites and prebuilts.\nCopies of optional-component GPL/LGPL license texts in upstream source notices do not indicate that those components are linked.\nPreserve THIRD-PARTY-LICENSES.txt with binary redistribution.\nApple SDK frameworks and system compression are not bundled. Imported PAG assets require their own rights. Codec patents are outside this copyright-license inventory.\n")
     capture('ditto', '-c', '-k', '--keepParent', SOURCES, dest + '/libpag-sources.zip')
   end

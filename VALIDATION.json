@@ -11,7 +11,9 @@
     "Architecture/platform, source/header dependencies, C symbols, sample DWARF checks",
     "SwiftPM macOS consumer execution",
     "SwiftPM generic iOS device and simulator builds with signing disabled",
-    "Release manifest/checksum validation and negative integrity tests"
+    "Release manifest/checksum validation and negative integrity tests",
+    "Source bundle excludes benchmark/example code; selected source files screened for GPL/LGPL/AGPL markers",
+    "Executable archive hashes unchanged after source-bundle filtering"
   ],
   "binaries": {
     "macos": {

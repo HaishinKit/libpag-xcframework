@@ -5,7 +5,7 @@
 `scripts/config.json` pins every source commit. `prepare` exports those commits,
 not local uncommitted files, and never copies upstream binary vendors. Only the
 selected component sources are acquired. Original notices are retained; assets,
-platform sample projects, test suites and prebuilts are excluded from the source bundle.
+platform sample projects, test suites, benchmarks, examples and prebuilts are excluded from the source bundle.
 `SOURCE_CACHE=/path/to/cache` can point to existing Git repositories named after
 the components; it is optional and exports the same pinned commits.
 

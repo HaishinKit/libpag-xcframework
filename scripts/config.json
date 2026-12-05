@@ -2,12 +2,56 @@
   "upstream_version": "4.5.106",
   "repository": "HaishinKit/libpag-xcframework",
   "components": [
-    {"name":"libpag","url":"https://github.com/Tencent/libpag.git","revision":"611f3fc6bd4190d8ce2c2002dccefeae930c61ef","directory":"libpag","license":"Apache-2.0"},
-    {"name":"tgfx","url":"https://github.com/libpag/tgfx.git","revision":"f00bf18ed04d2a15e04f46a08fd5bf5141686820","directory":"tgfx","license":"BSD-3-Clause"},
-    {"name":"pathkit","url":"https://github.com/libpag/pathkit.git","revision":"1fce60d56f9c08d25d3868b5006dd2c9b52e9201","directory":"tgfx/third_party/pathkit","license":"BSD-3-Clause"},
-    {"name":"skcms","url":"https://github.com/libpag/skcms.git","revision":"2d0ea94be31ed31438c3c7a57752a601ba83ff2c","directory":"tgfx/third_party/skcms","license":"BSD-3-Clause"},
-    {"name":"highway","url":"https://github.com/google/highway.git","revision":"a523516d35e22a4ba8e2e70a319062cb87352de6","directory":"tgfx/third_party/highway","license":"Apache-2.0; retain BSD-3-Clause notices"},
-    {"name":"concurrentqueue","url":"https://github.com/cameron314/concurrentqueue.git","revision":"6dd38b8a1dbaa7863aa907045f32308a56a6ff5d","directory":"tgfx/third_party/concurrentqueue","license":"BSD-2-Clause; bundled exceptions preserved"},
-    {"name":"vendor_tools","url":"https://github.com/libpag/vendor_tools.git","revision":"0f4264d14ce6c8d1185d27dc9e2e6ee758a8bbcb","directory":"libpag/third_party/vendor_tools","license":"MIT","build_only":true}
-  ]
+    {
+      "name": "libpag",
+      "url": "https://github.com/Tencent/libpag.git",
+      "revision": "611f3fc6bd4190d8ce2c2002dccefeae930c61ef",
+      "directory": "libpag",
+      "license": "Apache-2.0"
+    },
+    {
+      "name": "tgfx",
+      "url": "https://github.com/libpag/tgfx.git",
+      "revision": "f00bf18ed04d2a15e04f46a08fd5bf5141686820",
+      "directory": "tgfx",
+      "license": "BSD-3-Clause"
+    },
+    {
+      "name": "pathkit",
+      "url": "https://github.com/libpag/pathkit.git",
+      "revision": "1fce60d56f9c08d25d3868b5006dd2c9b52e9201",
+      "directory": "tgfx/third_party/pathkit",
+      "license": "BSD-3-Clause"
+    },
+    {
+      "name": "skcms",
+      "url": "https://github.com/libpag/skcms.git",
+      "revision": "2d0ea94be31ed31438c3c7a57752a601ba83ff2c",
+      "directory": "tgfx/third_party/skcms",
+      "license": "BSD-3-Clause"
+    },
+    {
+      "name": "highway",
+      "url": "https://github.com/google/highway.git",
+      "revision": "a523516d35e22a4ba8e2e70a319062cb87352de6",
+      "directory": "tgfx/third_party/highway",
+      "license": "Apache-2.0; retain BSD-3-Clause notices"
+    },
+    {
+      "name": "concurrentqueue",
+      "url": "https://github.com/cameron314/concurrentqueue.git",
+      "revision": "6dd38b8a1dbaa7863aa907045f32308a56a6ff5d",
+      "directory": "tgfx/third_party/concurrentqueue",
+      "license": "BSD-2-Clause; bundled exceptions preserved"
+    },
+    {
+      "name": "vendor_tools",
+      "url": "https://github.com/libpag/vendor_tools.git",
+      "revision": "0f4264d14ce6c8d1185d27dc9e2e6ee758a8bbcb",
+      "directory": "libpag/third_party/vendor_tools",
+      "license": "MIT",
+      "build_only": true
+    }
+  ],
+  "source_export": "minimal-v2-no-benchmarks"
 }
