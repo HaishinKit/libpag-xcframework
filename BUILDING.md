@@ -97,3 +97,13 @@ rights in imported assets require separate consideration.
 The exposed API follows upstream C ownership/lifecycle rules. In particular,
 `pag_file_load` requires a non-null path string; pass an empty string when there
 is no path. A null pointer is not a supported substitute.
+
+The prepared Apple VideoToolbox context holders have process lifetime, matching tgfx's
+worker-pool lifetime. Ordinary function-static holder destructors can run before tgfx's
+registered exit-time drain and destroy a mutex while a pending decode still uses it.
+The source transformation is recorded in `SOURCES.json`; normal callback reclamation
+and native build/dependency flags are unchanged. Check the deterministic exit order with:
+
+```sh
+/usr/bin/ruby scripts/with_xcode.rb /usr/bin/ruby tests/process_lifetime_test.rb
+```

@@ -53,5 +53,5 @@
       "build_only": true
     }
   ],
-  "source_export": "minimal-v2-no-benchmarks"
+  "source_export": "minimal-v3-process-lifetime-vt-contexts"
 }

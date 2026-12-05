@@ -110,7 +110,16 @@ module PAGBuild
     text = text.gsub(/ = (0x[0-9A-Fa-f]+|0|nullptr);/) { " HK_PAG_DEFAULT(#{$1});" }
     text = text.sub('typedef struct pag_decoder PAGDecoder;', "typedef struct pag_decoder pag_decoder;\ntypedef struct pag_decoder PAGDecoder;")
     File.write(types, text)
+    # tgfx registers its task-pool drain before the first VideoToolbox decode. Ordinary
+    # function-static graveyard destructors would therefore run before that drain at exit.
+    # These holders must have process lifetime, like tgfx::TaskGroup itself.
+    context = SOURCES + '/libpag/src/platform/cocoa/private/HardwareDecodeContext.mm'
+    text = File.read(context)
+    text.sub!("  static std::mutex mutex;\n", "  // Modified by HaishinKit: survive tgfx's asynchronous task-pool shutdown.\n  static auto& mutex = *new std::mutex();\n") || abort('VT graveyard mutex seam changed')
+    text.sub!("  static std::vector<VTDecodeOutputContext*> graveyard;\n", "  // Modified by HaishinKit: pending callbacks/tasks may still sweep during shutdown.\n  static auto& graveyard = *new std::vector<VTDecodeOutputContext*>();\n") || abort('VT graveyard storage seam changed')
+    File.write(context, text)
     write_json(BUILD + '/source-config.json', CONFIG)
+
     write_json(BUILD + '/source-hashes.json', inventory)
   end
 
@@ -155,7 +164,7 @@ module PAGBuild
       File.read(SOURCES + '/tgfx/third_party/highway/LICENSE'), File.read(SOURCES + '/tgfx/third_party/highway/LICENSE-BSD3'),
       File.read(SOURCES + '/tgfx/third_party/concurrentqueue/LICENSE.md')]
     File.write(dest + '/THIRD-PARTY-LICENSES.txt', texts.map(&:strip).join("\n\n--------------------\n\n") + "\n")
-    write_json(dest + '/SOURCES.json', CONFIG.merge('modifications' => ['vendor_tools source-root workaround', 'Highway tests/examples/contrib disabled', 'C-compatible pag_types.h includes, guarded C++ initializers and decoder typedef', 'packaged extension header include paths adjusted'], 'excluded_runtime_dependencies' => %w[ffavc FFmpeg Qt libavc FreeType HarfBuzz RTTR libwebp libjpeg-turbo libpng zlib ANGLE SwiftShader Inspector FlatBuffers]))
+    write_json(dest + '/SOURCES.json', CONFIG.merge('modifications' => ['vendor_tools source-root workaround', 'Highway tests/examples/contrib disabled', 'C-compatible pag_types.h includes, guarded C++ initializers and decoder typedef', 'packaged extension header include paths adjusted', 'VideoToolbox context graveyard holders have process lifetime to survive tgfx task-pool shutdown'], 'excluded_runtime_dependencies' => %w[ffavc FFmpeg Qt libavc FreeType HarfBuzz RTTR libwebp libjpeg-turbo libpng zlib ANGLE SwiftShader Inspector FlatBuffers]))
     File.write(dest + '/SOURCE-NOTICE.txt', "Unofficial libpag build maintained by HaishinKit. No Tencent endorsement.\nExact source revisions and modifications: SOURCES.json.\nThe source archive includes selected build sources and original notices, but omits assets, samples, test suites and prebuilts.\nCopies of optional-component GPL/LGPL license texts in upstream source notices do not indicate that those components are linked.\nPreserve THIRD-PARTY-LICENSES.txt with binary redistribution.\nApple SDK frameworks and system compression are not bundled. Imported PAG assets require their own rights. Codec patents are outside this copyright-license inventory.\n")
     capture('ditto', '-c', '-k', '--keepParent', SOURCES, dest + '/libpag-sources.zip')
   end

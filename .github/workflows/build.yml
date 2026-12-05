@@ -24,6 +24,8 @@ jobs:
         run: |
           ./build.sh
           ./build.sh verify
+      - name: Check native shutdown ordering
+        run: /usr/bin/ruby scripts/with_xcode.rb /usr/bin/ruby tests/process_lifetime_test.rb
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
