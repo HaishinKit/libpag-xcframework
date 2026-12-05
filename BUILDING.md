@@ -12,8 +12,10 @@ the components; it is optional and exports the same pinned commits.
 Preparation applies documented changes: an explicit source-root workaround for
 vendor_tools; disabled Highway tests/examples/contrib; and C-compatible public
 header declarations that retain C++ default initializers. Framework packaging
-also adapts extension header include paths. No decoder/rendering implementation
-is changed. Source hashes before/after every platform build prevent accidental
+also adapts extension header include paths. An Apple VideoToolbox context-holder
+lifetime correction keeps pending worker cleanup safe at process exit; it is recorded
+in SOURCES.json and does not change normal callback reclamation or codec selections.
+Configuration checks and source hashes before/after every platform build prevent accidental
 source drift; packaging rejects mixed provenance. To update pins or recover a
 partial preparation, preserve any needed results and start with a fresh `build/`.
 

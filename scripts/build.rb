@@ -57,6 +57,7 @@ module PAGBuild
   end
 
   def assert_sources
+    abort 'Source configuration changed; use a new build directory and prepare again.' unless JSON.parse(File.read(BUILD + '/source-config.json')) == CONFIG
     expected = JSON.parse(File.read(BUILD + '/source-hashes.json'))
     abort 'Source files changed; use a new build directory and prepare again.' unless inventory == expected
   end
@@ -64,7 +65,6 @@ module PAGBuild
   def prepare
     FileUtils.mkdir_p(BUILD)
     if File.exist?(BUILD + '/source-hashes.json')
-      abort 'Source configuration changed; remove build/ and prepare again.' unless JSON.parse(File.read(BUILD + '/source-config.json')) == CONFIG
       assert_sources
       return
     end

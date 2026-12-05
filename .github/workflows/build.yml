@@ -19,7 +19,9 @@ jobs:
           brew install cmake ninja node
           /usr/bin/ruby scripts/with_xcode.rb xcodebuild -version
       - name: Check release safeguards
-        run: /usr/bin/ruby tests/release_test.rb
+        run: |
+          /usr/bin/ruby tests/release_test.rb
+          /usr/bin/ruby tests/source_guard_test.rb
       - name: Build and verify
         run: |
           ./build.sh
