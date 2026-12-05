@@ -1,0 +1,9 @@
+/build/
+/dist/
+/libpag.xcframework/
+/libpag.xcframework.zip
+/libpag.xcframework.zip.sha256
+/.build/
+/.swiftpm/
+/Package.resolved
+.DS_Store

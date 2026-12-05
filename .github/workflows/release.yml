@@ -1,0 +1,71 @@
+name: Release XCFramework
+run-name: Release libpag ${{ inputs.version }}
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Package version, e.g. 4.5.106 (upstream sources stay pinned)'
+        type: string
+        required: true
+permissions:
+  contents: write
+concurrency:
+  group: libpag-release
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.repository == 'HaishinKit/libpag-xcframework' && github.ref == 'refs/heads/main'
+    runs-on: xcode-27
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+      JOBS: '3'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ github.sha }}
+      - name: Reject invalid or existing versions
+        id: version
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: /usr/bin/ruby scripts/release.rb preflight "$RELEASE_VERSION"
+      - name: Set up build tools
+        run: |
+          brew install cmake ninja node
+          /usr/bin/ruby scripts/with_xcode.rb xcodebuild -version
+      - name: Build and verify
+        run: |
+          ./build.sh
+          ./build.sh verify
+          /usr/bin/ruby tests/release_test.rb
+      - name: Prepare release manifest
+        env:
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          ./build.sh release "$RELEASE_TAG"
+          /usr/bin/ruby scripts/release.rb check "$RELEASE_TAG"
+          /usr/bin/ruby scripts/with_xcode.rb swift package dump-package
+      - name: Save exact release files before tagging
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ steps.version.outputs.tag }}
+          path: |
+            libpag.xcframework.zip
+            libpag.xcframework.zip.sha256
+            dist/
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+      - name: Commit manifest and push only the new tag
+        env:
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          /usr/bin/ruby scripts/release.rb commit "$RELEASE_TAG"
+          git push origin "refs/tags/$RELEASE_TAG"
+      - name: Publish release assets
+        env:
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+        run: /usr/bin/ruby scripts/release.rb publish "$RELEASE_TAG"

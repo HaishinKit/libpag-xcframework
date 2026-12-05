@@ -1,0 +1,60 @@
+{
+  "date": "2026-12-05",
+  "upstream": "libpag 4.5.106",
+  "xcode": "27.2 (27B52)",
+  "cmake": "3.22.1",
+  "status": "Development setup validation; not a published-release verification",
+  "checks": [
+    "Clean pinned-source export reproduced identical source hashes",
+    "C and C++ public header compilation",
+    "Three static archive builds and XCFramework packaging",
+    "Architecture/platform, source/header dependencies, C symbols, sample DWARF checks",
+    "SwiftPM macOS consumer execution",
+    "SwiftPM generic iOS device and simulator builds with signing disabled",
+    "Release manifest/checksum validation and negative integrity tests"
+  ],
+  "binaries": {
+    "macos": {
+      "architecture": "arm64",
+      "sha256": "13f8da7ea7fbe486a9489c9b8f83412294891964b669af713c9c63df3a716941",
+      "platform": "MACOS",
+      "dependency_checks": "passed",
+      "debug_information": true
+    },
+    "ios": {
+      "architecture": "arm64",
+      "sha256": "f4712ec216bdfa8fba928713c6a7d6980a16fc39221bc90df2b9b346ab48b84c",
+      "platform": "IOS",
+      "dependency_checks": "passed",
+      "debug_information": true
+    },
+    "ios-simulator": {
+      "architecture": "arm64",
+      "sha256": "37a89493c51a5fc24954ff52a6b029fbad65a29cf275c75756c53ed1e14ce26e",
+      "platform": "IOSSIMULATOR",
+      "dependency_checks": "passed",
+      "debug_information": true
+    }
+  },
+  "macos_assets": [
+    {
+      "name": "alpha.pag",
+      "two_frames_decoded": true,
+      "transparency_observed": true,
+      "time_variation_observed": true
+    },
+    {
+      "name": "RootLayerBitmap.pag",
+      "two_frames_decoded": true,
+      "transparency_observed": true,
+      "time_variation_observed": true
+    }
+  ],
+  "limitations": [
+    "PAG assets are external and not redistributed",
+    "No iOS device/simulator execution",
+    "No Intel architecture",
+    "No application archive/App Store validation",
+    "No streaming/A-V synchronization/performance validation"
+  ]
+}
