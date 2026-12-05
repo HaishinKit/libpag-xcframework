@@ -193,6 +193,13 @@ module PAGBuild
       <key>CFBundleSupportedPlatforms</key><array><string>#{ {'macos'=>'MacOSX','ios'=>'iPhoneOS','ios-simulator'=>'iPhoneSimulator'}.fetch(platform) }</string></array>
       </dict></plist>
     XML
+    if platform == 'macos'
+      FileUtils.mkdir_p(path + '/Versions/A/Resources')
+      %w[Headers Modules libpag].each { |name| FileUtils.mv(path + '/' + name, path + '/Versions/A/' + name) }
+      %w[Info.plist PrivacyInfo.xcprivacy].each { |name| FileUtils.mv(path + '/' + name, path + '/Versions/A/Resources/' + name) }
+      FileUtils.ln_s('A', path + '/Versions/Current')
+      %w[Headers Modules Resources libpag].each { |name| FileUtils.ln_s('Versions/Current/' + name, path + '/' + name) }
+    end
     path
   end
 
