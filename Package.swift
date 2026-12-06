@@ -7,7 +7,7 @@ let package = Package(
     platforms: [.iOS(.v15), .macOS(.v12)],
     products: [.library(name: "libpag", targets: ["PAG"])],
     targets: [
-        .binaryTarget(name: "libpag", path: "libpag.xcframework"),
+        .binaryTarget(name: "libpag", url: "https://github.com/HaishinKit/libpag-xcframework/releases/download/v4.5.106/libpag.xcframework.zip", checksum: "e117e7634be9916f956ad4cab7c9f60a7c9a015b486b7c600eb85fada015a06b"),
         .target(
             name: "PAG", dependencies: ["libpag"],
             resources: [.copy("PrivacyInfo.xcprivacy")],
