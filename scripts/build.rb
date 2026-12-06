@@ -5,6 +5,7 @@ require 'open3'
 require 'digest'
 require 'pathname'
 require 'shellwords'
+require 'tmpdir'
 
 module PAGBuild
   ROOT = File.expand_path('..', __dir__)
@@ -166,7 +167,26 @@ module PAGBuild
     File.write(dest + '/THIRD-PARTY-LICENSES.txt', texts.map(&:strip).join("\n\n--------------------\n\n") + "\n")
     write_json(dest + '/SOURCES.json', CONFIG.merge('modifications' => ['vendor_tools source-root workaround', 'Highway tests/examples/contrib disabled', 'C-compatible pag_types.h includes, guarded C++ initializers and decoder typedef', 'packaged extension header include paths adjusted', 'VideoToolbox context graveyard holders have process lifetime to survive tgfx task-pool shutdown'], 'excluded_runtime_dependencies' => %w[ffavc FFmpeg Qt libavc FreeType HarfBuzz RTTR libwebp libjpeg-turbo libpng zlib ANGLE SwiftShader Inspector FlatBuffers]))
     File.write(dest + '/SOURCE-NOTICE.txt', "Unofficial libpag build maintained by HaishinKit. No Tencent endorsement.\nExact source revisions and modifications: SOURCES.json.\nThe source archive includes selected build sources and original notices, but omits assets, samples, test suites and prebuilts.\nCopies of optional-component GPL/LGPL license texts in upstream source notices do not indicate that those components are linked.\nPreserve THIRD-PARTY-LICENSES.txt with binary redistribution.\nApple SDK frameworks and system compression are not bundled. Imported PAG assets require their own rights. Codec patents are outside this copyright-license inventory.\n")
-    capture('ditto', '-c', '-k', '--keepParent', SOURCES, dest + '/libpag-sources.zip')
+    source_archive(dest + '/libpag-sources.zip')
+  end
+
+  def source_archive(destination)
+    assert_sources
+    # Build tools write caches beneath sources. Export only the verified source manifest,
+    # rather than archiving the mutable build tree or guessing generated file extensions.
+    files = JSON.parse(File.read(BUILD + '/source-hashes.json'))
+    Dir.mktmpdir('source-export-', BUILD) do |directory|
+      staged = directory + '/sources'
+      files.each do |relative, expected_hash|
+        target = staged + '/' + relative
+        FileUtils.mkdir_p(File.dirname(target))
+        FileUtils.cp(SOURCES + '/' + relative, target, preserve: true)
+        abort 'Source changed during export' unless Digest::SHA256.file(target).hexdigest == expected_hash
+      end
+      archive = directory + '/sources.zip'
+      capture('ditto', '-c', '-k', '--norsrc', '--noextattr', '--keepParent', staged, archive)
+      FileUtils.mv(archive, destination)
+    end
   end
 
   def headers
