@@ -105,6 +105,7 @@ ZIP is supplied for reproducibility, although this configuration does not rely o
 GPL/LGPL source-offer obligations. The ZIP is staged from the verified source-hash
 manifest, so build caches and generated archives under `out/` are excluded even
 after a full build. Original source paths, notices and executable modes are retained.
+Host-specific resource forks and extended attributes are not included.
 Preserve licenses/attributions, identify modified
 Apache-covered files and avoid implying Tencent endorsement. Apple SDK components
 are linked as system libraries, not redistributed. Codec patents, trademarks and

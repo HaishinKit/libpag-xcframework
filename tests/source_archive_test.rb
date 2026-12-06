@@ -51,7 +51,12 @@ class SourceArchiveTest < Minitest::Test
   end
 
   def extract_inventory(archive, destination)
-    PAGBuild.capture('ditto', '-x', '-k', archive, destination)
+    # ditto extraction restores AppleDouble sidecars to xattrs, hiding extra ZIP files.
+    # Check the raw entry names, then extract as an ordinary ZIP consumer would.
+    entries = PAGBuild.capture('/usr/bin/unzip', '-Z1', archive).lines.map(&:chomp).reject { |path| path.end_with?('/') }
+    expected = JSON.parse(File.read(PAGBuild::BUILD + '/source-hashes.json')).keys.map { |path| 'sources/' + path }.sort
+    assert_equal expected, entries.sort
+    PAGBuild.capture('/usr/bin/unzip', '-q', archive, '-d', destination)
     root = destination + '/sources/'
     Dir.glob(root + '**/*', File::FNM_DOTMATCH).select { |path| File.file?(path) }.sort.to_h do |path|
       [path.delete_prefix(root), Digest::SHA256.file(path).hexdigest]

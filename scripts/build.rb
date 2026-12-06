@@ -184,7 +184,7 @@ module PAGBuild
         abort 'Source changed during export' unless Digest::SHA256.file(target).hexdigest == expected_hash
       end
       archive = directory + '/sources.zip'
-      capture('ditto', '-c', '-k', '--keepParent', staged, archive)
+      capture('ditto', '-c', '-k', '--norsrc', '--noextattr', '--keepParent', staged, archive)
       FileUtils.mv(archive, destination)
     end
   end
