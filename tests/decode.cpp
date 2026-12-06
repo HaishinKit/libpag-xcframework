@@ -1,5 +1,5 @@
-#include <pag/c/pag.h>
-#include <pag/c/pag_disk_cache.h>
+#include <libpag/pag/c/pag.h>
+#include <libpag/pag/c/pag_disk_cache.h>
 #include <cstdio>
 #include <fstream>
 #include <iterator>

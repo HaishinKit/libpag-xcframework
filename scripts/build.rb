@@ -57,6 +57,7 @@ module PAGBuild
   end
 
   def assert_sources
+    abort 'Source configuration changed; use a new build directory and prepare again.' unless JSON.parse(File.read(BUILD + '/source-config.json')) == CONFIG
     expected = JSON.parse(File.read(BUILD + '/source-hashes.json'))
     abort 'Source files changed; use a new build directory and prepare again.' unless inventory == expected
   end
@@ -64,7 +65,6 @@ module PAGBuild
   def prepare
     FileUtils.mkdir_p(BUILD)
     if File.exist?(BUILD + '/source-hashes.json')
-      abort 'Source configuration changed; remove build/ and prepare again.' unless JSON.parse(File.read(BUILD + '/source-config.json')) == CONFIG
       assert_sources
       return
     end
@@ -110,7 +110,16 @@ module PAGBuild
     text = text.gsub(/ = (0x[0-9A-Fa-f]+|0|nullptr);/) { " HK_PAG_DEFAULT(#{$1});" }
     text = text.sub('typedef struct pag_decoder PAGDecoder;', "typedef struct pag_decoder pag_decoder;\ntypedef struct pag_decoder PAGDecoder;")
     File.write(types, text)
+    # tgfx registers its task-pool drain before the first VideoToolbox decode. Ordinary
+    # function-static graveyard destructors would therefore run before that drain at exit.
+    # These holders must have process lifetime, like tgfx::TaskGroup itself.
+    context = SOURCES + '/libpag/src/platform/cocoa/private/HardwareDecodeContext.mm'
+    text = File.read(context)
+    text.sub!("  static std::mutex mutex;\n", "  // Modified by HaishinKit: survive tgfx's asynchronous task-pool shutdown.\n  static auto& mutex = *new std::mutex();\n") || abort('VT graveyard mutex seam changed')
+    text.sub!("  static std::vector<VTDecodeOutputContext*> graveyard;\n", "  // Modified by HaishinKit: pending callbacks/tasks may still sweep during shutdown.\n  static auto& graveyard = *new std::vector<VTDecodeOutputContext*>();\n") || abort('VT graveyard storage seam changed')
+    File.write(context, text)
     write_json(BUILD + '/source-config.json', CONFIG)
+
     write_json(BUILD + '/source-hashes.json', inventory)
   end
 
@@ -155,44 +164,24 @@ module PAGBuild
       File.read(SOURCES + '/tgfx/third_party/highway/LICENSE'), File.read(SOURCES + '/tgfx/third_party/highway/LICENSE-BSD3'),
       File.read(SOURCES + '/tgfx/third_party/concurrentqueue/LICENSE.md')]
     File.write(dest + '/THIRD-PARTY-LICENSES.txt', texts.map(&:strip).join("\n\n--------------------\n\n") + "\n")
-    write_json(dest + '/SOURCES.json', CONFIG.merge('modifications' => ['vendor_tools source-root workaround', 'Highway tests/examples/contrib disabled', 'C-compatible pag_types.h includes, guarded C++ initializers and decoder typedef', 'packaged extension header include paths adjusted'], 'excluded_runtime_dependencies' => %w[ffavc FFmpeg Qt libavc FreeType HarfBuzz RTTR libwebp libjpeg-turbo libpng zlib ANGLE SwiftShader Inspector FlatBuffers]))
+    write_json(dest + '/SOURCES.json', CONFIG.merge('modifications' => ['vendor_tools source-root workaround', 'Highway tests/examples/contrib disabled', 'C-compatible pag_types.h includes, guarded C++ initializers and decoder typedef', 'packaged extension header include paths adjusted', 'VideoToolbox context graveyard holders have process lifetime to survive tgfx task-pool shutdown'], 'excluded_runtime_dependencies' => %w[ffavc FFmpeg Qt libavc FreeType HarfBuzz RTTR libwebp libjpeg-turbo libpng zlib ANGLE SwiftShader Inspector FlatBuffers]))
     File.write(dest + '/SOURCE-NOTICE.txt', "Unofficial libpag build maintained by HaishinKit. No Tencent endorsement.\nExact source revisions and modifications: SOURCES.json.\nThe source archive includes selected build sources and original notices, but omits assets, samples, test suites and prebuilts.\nCopies of optional-component GPL/LGPL license texts in upstream source notices do not indicate that those components are linked.\nPreserve THIRD-PARTY-LICENSES.txt with binary redistribution.\nApple SDK frameworks and system compression are not bundled. Imported PAG assets require their own rights. Codec patents are outside this copyright-license inventory.\n")
     capture('ditto', '-c', '-k', '--keepParent', SOURCES, dest + '/libpag-sources.zip')
   end
 
-  def framework(platform)
-    sdk, _, minimum, = PLATFORMS.fetch(platform)
-    path = BUILD + '/frameworks/' + platform + '/libpag.framework'
+  def headers
+    path = BUILD + "/include"
     FileUtils.rm_rf(path)
-    FileUtils.mkdir_p(path + '/Headers/pag/c')
-    FileUtils.mkdir_p(path + '/Modules')
-    FileUtils.cp(BUILD + '/' + platform + '/libpag.a', path + '/libpag')
-    FileUtils.cp_r(Dir[SOURCES + '/libpag/include/pag/c/*'], path + '/Headers/pag/c')
-    # Keep the C module self-contained in a framework header search path.
-    Dir[path + '/Headers/**/*.h'].each do |header|
+    FileUtils.mkdir_p(path + "/libpag/pag/c")
+    FileUtils.cp_r(Dir[SOURCES + "/libpag/include/pag/c/*"], path + "/libpag/pag/c")
+    Dir[path + "/libpag/**/*.h"].each do |header|
       text = File.read(header)
       if text.include?('#include "pag/c/')
-        text = "// Modified by HaishinKit: framework-relative header imports.\n" + text.gsub(/#include "(pag\/c\/[^\"]+)"/, '#include <libpag/\1>')
+        text = "// Modified by HaishinKit: namespaced header imports.\n" + text.gsub(/#include "(pag\/c\/[^\"]+)"/, '#include <libpag/\1>')
         File.write(header, text)
       end
     end
-    FileUtils.cp(ROOT + '/support/libpag.h', path + '/Headers')
-    FileUtils.cp(ROOT + '/support/module.modulemap', path + '/Modules')
-    FileUtils.cp(ROOT + '/Sources/PAG/PrivacyInfo.xcprivacy', path)
-    File.write(path + '/Info.plist', <<~XML)
-      <?xml version="1.0" encoding="UTF-8"?>
-      <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-      <plist version="1.0"><dict>
-      <key>CFBundleIdentifier</key><string>com.haishinkit.libpag</string>
-      <key>CFBundleExecutable</key><string>libpag</string>
-      <key>CFBundleName</key><string>libpag</string>
-      <key>CFBundlePackageType</key><string>FMWK</string>
-      <key>CFBundleShortVersionString</key><string>#{CONFIG.fetch('upstream_version')}</string>
-      <key>CFBundleVersion</key><string>1</string>
-      <key>MinimumOSVersion</key><string>#{minimum}</string>
-      <key>CFBundleSupportedPlatforms</key><array><string>#{ {'macos'=>'MacOSX','ios'=>'iPhoneOS','ios-simulator'=>'iPhoneSimulator'}.fetch(platform) }</string></array>
-      </dict></plist>
-    XML
+    FileUtils.cp(ROOT + "/support/module.modulemap", path + "/libpag/module.modulemap")
     path
   end
 
@@ -205,8 +194,10 @@ module PAGBuild
     notices
     output = ROOT + '/libpag.xcframework'
     FileUtils.rm_rf(output)
-    args = PLATFORMS.keys.flat_map { |p| ['-framework', framework(p)] }
+    include_path = headers
+    args = PLATFORMS.keys.flat_map { |p| ["-library", BUILD + "/" + p + "/libpag.a", "-headers", include_path] }
     run('xcodebuild', '-create-xcframework', *args, '-output', output)
+    FileUtils.cp(ROOT + '/Sources/PAG/PrivacyInfo.xcprivacy', output + '/PrivacyInfo.xcprivacy')
     FileUtils.mkdir_p(output + '/Licenses')
     %w[THIRD-PARTY-LICENSES.txt SOURCE-NOTICE.txt SOURCES.json].each { |name| FileUtils.cp(ROOT + '/dist/licensing/' + name, output + '/Licenses') }
     zip = output + '.zip'
@@ -240,6 +231,7 @@ module PAGBuild
     report = {}
     xc = JSON.parse(capture('plutil', '-convert', 'json', '-o', '-', ROOT + '/libpag.xcframework/Info.plist'))
     abort 'Wrong slice count' unless xc.fetch('AvailableLibraries').size == PLATFORMS.size
+    abort 'Missing or changed binary privacy declaration' unless File.binread(ROOT + '/libpag.xcframework/PrivacyInfo.xcprivacy') == File.binread(ROOT + '/Sources/PAG/PrivacyInfo.xcprivacy')
     PLATFORMS.each do |platform, (_, _, _, expected)|
       dir = BUILD + '/' + platform
       abort 'Forbidden build input' if File.read(dir + '/build.ninja').match?(FORBIDDEN)
@@ -250,11 +242,17 @@ module PAGBuild
         item['SupportedPlatform'] == (platform == 'macos' ? 'macos' : 'ios') && item['SupportedPlatformVariant'].to_s == (platform == 'ios-simulator' ? 'simulator' : '')
       end
       abort 'Missing packaged slice' unless entry
-      packaged = ROOT + '/libpag.xcframework/' + entry.fetch('LibraryIdentifier') + '/' + entry.fetch('LibraryPath') + '/libpag'
+      packaged = ROOT + '/libpag.xcframework/' + entry.fetch('LibraryIdentifier') + '/' + entry.fetch("LibraryPath")
       abort 'Packaged binary differs from verified build' unless Digest::SHA256.file(binary).hexdigest == Digest::SHA256.file(packaged).hexdigest
       sdk, triple, = PLATFORMS.fetch(platform)
       sdk_path = capture('xcrun', '--sdk', sdk, '--show-sdk-path').strip
-      run('xcrun', 'clang', '-target', triple, '-isysroot', sdk_path, '-fsyntax-only', '-x', 'objective-c', '-F' + BUILD + '/frameworks/' + platform, '-include', 'libpag/libpag.h', '/dev/null')
+      headers = File.dirname(packaged) + "/" + entry.fetch("HeadersPath")
+      abort "Module map must be namespaced" if File.exist?(headers + "/module.modulemap")
+      abort "Missing namespaced module map" unless File.file?(headers + "/libpag/module.modulemap")
+      run("xcrun", "clang", "-target", triple, "-isysroot", sdk_path, "-fsyntax-only", "-x", "objective-c", "-I" + headers, "-include", "libpag/pag/c/pag.h", "/dev/null")
+      if platform == 'macos'
+        run('xcrun', 'clang++', '-std=c++14', '-target', triple, '-isysroot', sdk_path, '-fsyntax-only', '-I' + headers, ROOT + '/tests/decode.cpp')
+      end
       arch = capture('xcrun', 'lipo', '-archs', binary).strip
       abort 'Unexpected architecture' unless arch == 'arm64'
       commands = capture('xcrun', 'otool', '-l', binary)

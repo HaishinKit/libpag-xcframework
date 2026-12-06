@@ -12,8 +12,10 @@ the components; it is optional and exports the same pinned commits.
 Preparation applies documented changes: an explicit source-root workaround for
 vendor_tools; disabled Highway tests/examples/contrib; and C-compatible public
 header declarations that retain C++ default initializers. Framework packaging
-also adapts extension header include paths. No decoder/rendering implementation
-is changed. Source hashes before/after every platform build prevent accidental
+also adapts extension header include paths. An Apple VideoToolbox context-holder
+lifetime correction keeps pending worker cleanup safe at process exit; it is recorded
+in SOURCES.json and does not change normal callback reclamation or codec selections.
+Configuration checks and source hashes before/after every platform build prevent accidental
 source drift; packaging rejects mixed provenance. To update pins or recover a
 partial preparation, preserve any needed results and start with a fresh `build/`.
 
@@ -25,8 +27,12 @@ promise of full compatibility with every upstream asset or API.
 
 ## Outputs and validation
 
-Three static framework slices are packaged: macOS arm64 (12+), iOS arm64 (15+)
+Three static-library slices are packaged: macOS arm64 (12+), iOS arm64 (15+)
 and iOS Simulator arm64 (15+). No Intel slice or other Apple platform is included.
+Each slice contains `libpag.a` and `Headers/libpag/module.modulemap`, with the C API
+under `Headers/libpag/pag/c/`. Like libsrt and libdatachannel, the module map lives
+inside a library-specific header directory rather than at the shared header root.
+No framework bundle or umbrella header is required. Swift clients keep `import PAG`.
 Release optimization is enabled; libpag/tgfx objects retain DWARF information.
 Consumers must preserve their own app dSYM for symbolication. No standalone dSYM
 is produced for the static archive; dependency objects may provide less detail.
@@ -43,6 +49,13 @@ For optional macOS asset decoding, compile `tests/decode.cpp` against the built
 archive and system frameworks. Test files are supplied by the caller; no PAG
 assets are redistributed. Previous minimal dylib experiments are not evidence
 for a newly built release archive.
+Use `-I libpag.xcframework/macos-arm64/Headers` for the packaged C headers;
+`verify` syntax-checks this decoder against that public header layout.
+
+SwiftPM supplies the privacy declaration through its resource wrapper. Direct
+XCFramework consumers must copy the supplied top-level `PrivacyInfo.xcprivacy`
+into their app resources and inspect the final archive. The static libraries do
+not carry resource bundles themselves.
 
 ## Release from Actions
 
@@ -97,3 +110,13 @@ rights in imported assets require separate consideration.
 The exposed API follows upstream C ownership/lifecycle rules. In particular,
 `pag_file_load` requires a non-null path string; pass an empty string when there
 is no path. A null pointer is not a supported substitute.
+
+The prepared Apple VideoToolbox context holders have process lifetime, matching tgfx's
+worker-pool lifetime. Ordinary function-static holder destructors can run before tgfx's
+registered exit-time drain and destroy a mutex while a pending decode still uses it.
+The source transformation is recorded in `SOURCES.json`; normal callback reclamation
+and native build/dependency flags are unchanged. Check the deterministic exit order with:
+
+```sh
+/usr/bin/ruby scripts/with_xcode.rb /usr/bin/ruby tests/process_lifetime_test.rb
+```

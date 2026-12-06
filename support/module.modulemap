@@ -1,5 +1,4 @@
-framework module libpag {
-    umbrella header "libpag.h"
+module libpag {
+    header "pag/c/pag.h"
     export *
-    module * { export * }
 }

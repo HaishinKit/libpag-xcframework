@@ -19,11 +19,15 @@ jobs:
           brew install cmake ninja node
           /usr/bin/ruby scripts/with_xcode.rb xcodebuild -version
       - name: Check release safeguards
-        run: /usr/bin/ruby tests/release_test.rb
+        run: |
+          /usr/bin/ruby tests/release_test.rb
+          /usr/bin/ruby tests/source_guard_test.rb
       - name: Build and verify
         run: |
           ./build.sh
           ./build.sh verify
+      - name: Check native shutdown ordering
+        run: /usr/bin/ruby scripts/with_xcode.rb /usr/bin/ruby tests/process_lifetime_test.rb
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
