@@ -102,7 +102,10 @@ in sync whenever changing the configuration.
 
 License assets are copied inside the XCFramework and uploaded separately. A source
 ZIP is supplied for reproducibility, although this configuration does not rely on
-GPL/LGPL source-offer obligations. Preserve licenses/attributions, identify modified
+GPL/LGPL source-offer obligations. The ZIP is staged from the verified source-hash
+manifest, so build caches and generated archives under `out/` are excluded even
+after a full build. Original source paths, notices and executable modes are retained.
+Preserve licenses/attributions, identify modified
 Apache-covered files and avoid implying Tencent endorsement. Apple SDK components
 are linked as system libraries, not redistributed. Codec patents, trademarks and
 rights in imported assets require separate consideration.

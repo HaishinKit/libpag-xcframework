@@ -22,6 +22,7 @@ jobs:
         run: |
           /usr/bin/ruby tests/release_test.rb
           /usr/bin/ruby tests/source_guard_test.rb
+          /usr/bin/ruby tests/source_archive_test.rb
       - name: Build and verify
         run: |
           ./build.sh
