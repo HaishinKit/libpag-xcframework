@@ -3,7 +3,7 @@
 [![Build](https://github.com/HaishinKit/libpag-xcframework/actions/workflows/build.yml/badge.svg)](https://github.com/HaishinKit/libpag-xcframework/actions/workflows/build.yml)
 ![Platforms](https://img.shields.io/badge/platforms-iOS%2015%2B%20%7C%20macOS%2012%2B-blue)
 ![Upstream](https://img.shields.io/badge/libpag-4.5.106-blue)
-![Licenses](https://img.shields.io/badge/licenses-Apache%20%2F%20BSD%20%2F%20MIT-green)
+[![libpag License](https://img.shields.io/badge/libpag-Apache--2.0-green)](https://github.com/Tencent/libpag/blob/611f3fc6bd4190d8ce2c2002dccefeae930c61ef/LICENSE.txt)
 
 An unofficial, source-built [libpag](https://github.com/Tencent/libpag) distribution
 maintained for HaishinKit. It exposes libpag's C API to Swift and can be used independently.
@@ -64,8 +64,12 @@ Actions publishing and failure recovery. Builds do not publish anything.
 
 ## 📄 Licenses
 
-Packaging scripts are [MIT](LICENSE). Bundled code retains its original Apache/BSD
+**libpag is licensed under Apache-2.0.** Bundled dependencies retain their own
 licenses; the source preparation and release assets record exact revisions and changes.
+The packaging scripts, SwiftPM wrapper and other original code in this repository
+use [BSD-3-Clause](LICENSE), following the packaging-code policy of
+libsrt-xcframework and libdatachannel-xcframework. This does not relicense libpag
+or its dependencies.
 The binary ZIP includes `libpag.xcframework/Licenses/`; the release also provides
 notices and the selected source bundle separately.
 
