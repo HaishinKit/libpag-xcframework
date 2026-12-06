@@ -49,6 +49,13 @@ For optional macOS asset decoding, compile `tests/decode.cpp` against the built
 archive and system frameworks. Test files are supplied by the caller; no PAG
 assets are redistributed. Previous minimal dylib experiments are not evidence
 for a newly built release archive.
+Use `-I libpag.xcframework/macos-arm64/Headers` for the packaged C headers;
+`verify` syntax-checks this decoder against that public header layout.
+
+SwiftPM supplies the privacy declaration through its resource wrapper. Direct
+XCFramework consumers must copy the supplied top-level `PrivacyInfo.xcprivacy`
+into their app resources and inspect the final archive. The static libraries do
+not carry resource bundles themselves.
 
 ## Release from Actions
 

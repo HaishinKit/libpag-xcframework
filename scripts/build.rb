@@ -197,6 +197,7 @@ module PAGBuild
     include_path = headers
     args = PLATFORMS.keys.flat_map { |p| ["-library", BUILD + "/" + p + "/libpag.a", "-headers", include_path] }
     run('xcodebuild', '-create-xcframework', *args, '-output', output)
+    FileUtils.cp(ROOT + '/Sources/PAG/PrivacyInfo.xcprivacy', output + '/PrivacyInfo.xcprivacy')
     FileUtils.mkdir_p(output + '/Licenses')
     %w[THIRD-PARTY-LICENSES.txt SOURCE-NOTICE.txt SOURCES.json].each { |name| FileUtils.cp(ROOT + '/dist/licensing/' + name, output + '/Licenses') }
     zip = output + '.zip'
@@ -230,6 +231,7 @@ module PAGBuild
     report = {}
     xc = JSON.parse(capture('plutil', '-convert', 'json', '-o', '-', ROOT + '/libpag.xcframework/Info.plist'))
     abort 'Wrong slice count' unless xc.fetch('AvailableLibraries').size == PLATFORMS.size
+    abort 'Missing or changed binary privacy declaration' unless File.binread(ROOT + '/libpag.xcframework/PrivacyInfo.xcprivacy') == File.binread(ROOT + '/Sources/PAG/PrivacyInfo.xcprivacy')
     PLATFORMS.each do |platform, (_, _, _, expected)|
       dir = BUILD + '/' + platform
       abort 'Forbidden build input' if File.read(dir + '/build.ninja').match?(FORBIDDEN)
@@ -248,6 +250,9 @@ module PAGBuild
       abort "Module map must be namespaced" if File.exist?(headers + "/module.modulemap")
       abort "Missing namespaced module map" unless File.file?(headers + "/libpag/module.modulemap")
       run("xcrun", "clang", "-target", triple, "-isysroot", sdk_path, "-fsyntax-only", "-x", "objective-c", "-I" + headers, "-include", "libpag/pag/c/pag.h", "/dev/null")
+      if platform == 'macos'
+        run('xcrun', 'clang++', '-std=c++14', '-target', triple, '-isysroot', sdk_path, '-fsyntax-only', '-I' + headers, ROOT + '/tests/decode.cpp')
+      end
       arch = capture('xcrun', 'lipo', '-archs', binary).strip
       abort 'Unexpected architecture' unless arch == 'arm64'
       commands = capture('xcrun', 'otool', '-l', binary)

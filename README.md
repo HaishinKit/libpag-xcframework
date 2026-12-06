@@ -77,5 +77,9 @@ notices and the selected source bundle separately.
 accompanying documentation.** SwiftPM does not copy the top-level `Licenses/`
 directory into an app automatically. The wrapper copies the upstream Privacy Manifest
 as a resource; verify its presence and accuracy in the final app archive.
+When linking the XCFramework directly without SwiftPM, copy its top-level
+`PrivacyInfo.xcprivacy` into the consuming app's resources. Static `.a` libraries
+do not embed resources; the declaration is not copied automatically. Preserve any
+existing app declarations and verify the combined declarations in the final `.xcarchive`.
 Source builds exclude Tencent's additional prebuilt usage-statistics module.
 Copyright-license review does not establish codec patent or PAG asset rights.
