@@ -169,46 +169,19 @@ module PAGBuild
     capture('ditto', '-c', '-k', '--keepParent', SOURCES, dest + '/libpag-sources.zip')
   end
 
-  def framework(platform)
-    sdk, _, minimum, = PLATFORMS.fetch(platform)
-    path = BUILD + '/frameworks/' + platform + '/libpag.framework'
+  def headers
+    path = BUILD + "/include"
     FileUtils.rm_rf(path)
-    FileUtils.mkdir_p(path + '/Headers/pag/c')
-    FileUtils.mkdir_p(path + '/Modules')
-    FileUtils.cp(BUILD + '/' + platform + '/libpag.a', path + '/libpag')
-    FileUtils.cp_r(Dir[SOURCES + '/libpag/include/pag/c/*'], path + '/Headers/pag/c')
-    # Keep the C module self-contained in a framework header search path.
-    Dir[path + '/Headers/**/*.h'].each do |header|
+    FileUtils.mkdir_p(path + "/libpag/pag/c")
+    FileUtils.cp_r(Dir[SOURCES + "/libpag/include/pag/c/*"], path + "/libpag/pag/c")
+    Dir[path + "/libpag/**/*.h"].each do |header|
       text = File.read(header)
       if text.include?('#include "pag/c/')
-        text = "// Modified by HaishinKit: framework-relative header imports.\n" + text.gsub(/#include "(pag\/c\/[^\"]+)"/, '#include <libpag/\1>')
+        text = "// Modified by HaishinKit: namespaced header imports.\n" + text.gsub(/#include "(pag\/c\/[^\"]+)"/, '#include <libpag/\1>')
         File.write(header, text)
       end
     end
-    FileUtils.cp(ROOT + '/support/libpag.h', path + '/Headers')
-    FileUtils.cp(ROOT + '/support/module.modulemap', path + '/Modules')
-    FileUtils.cp(ROOT + '/Sources/PAG/PrivacyInfo.xcprivacy', path)
-    File.write(path + '/Info.plist', <<~XML)
-      <?xml version="1.0" encoding="UTF-8"?>
-      <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-      <plist version="1.0"><dict>
-      <key>CFBundleIdentifier</key><string>com.haishinkit.libpag</string>
-      <key>CFBundleExecutable</key><string>libpag</string>
-      <key>CFBundleName</key><string>libpag</string>
-      <key>CFBundlePackageType</key><string>FMWK</string>
-      <key>CFBundleShortVersionString</key><string>#{CONFIG.fetch('upstream_version')}</string>
-      <key>CFBundleVersion</key><string>1</string>
-      <key>MinimumOSVersion</key><string>#{minimum}</string>
-      <key>CFBundleSupportedPlatforms</key><array><string>#{ {'macos'=>'MacOSX','ios'=>'iPhoneOS','ios-simulator'=>'iPhoneSimulator'}.fetch(platform) }</string></array>
-      </dict></plist>
-    XML
-    if platform == 'macos'
-      FileUtils.mkdir_p(path + '/Versions/A/Resources')
-      %w[Headers Modules libpag].each { |name| FileUtils.mv(path + '/' + name, path + '/Versions/A/' + name) }
-      %w[Info.plist PrivacyInfo.xcprivacy].each { |name| FileUtils.mv(path + '/' + name, path + '/Versions/A/Resources/' + name) }
-      FileUtils.ln_s('A', path + '/Versions/Current')
-      %w[Headers Modules Resources libpag].each { |name| FileUtils.ln_s('Versions/Current/' + name, path + '/' + name) }
-    end
+    FileUtils.cp(ROOT + "/support/module.modulemap", path + "/libpag/module.modulemap")
     path
   end
 
@@ -221,7 +194,8 @@ module PAGBuild
     notices
     output = ROOT + '/libpag.xcframework'
     FileUtils.rm_rf(output)
-    args = PLATFORMS.keys.flat_map { |p| ['-framework', framework(p)] }
+    include_path = headers
+    args = PLATFORMS.keys.flat_map { |p| ["-library", BUILD + "/" + p + "/libpag.a", "-headers", include_path] }
     run('xcodebuild', '-create-xcframework', *args, '-output', output)
     FileUtils.mkdir_p(output + '/Licenses')
     %w[THIRD-PARTY-LICENSES.txt SOURCE-NOTICE.txt SOURCES.json].each { |name| FileUtils.cp(ROOT + '/dist/licensing/' + name, output + '/Licenses') }
@@ -266,11 +240,14 @@ module PAGBuild
         item['SupportedPlatform'] == (platform == 'macos' ? 'macos' : 'ios') && item['SupportedPlatformVariant'].to_s == (platform == 'ios-simulator' ? 'simulator' : '')
       end
       abort 'Missing packaged slice' unless entry
-      packaged = ROOT + '/libpag.xcframework/' + entry.fetch('LibraryIdentifier') + '/' + entry.fetch('LibraryPath') + '/libpag'
+      packaged = ROOT + '/libpag.xcframework/' + entry.fetch('LibraryIdentifier') + '/' + entry.fetch("LibraryPath")
       abort 'Packaged binary differs from verified build' unless Digest::SHA256.file(binary).hexdigest == Digest::SHA256.file(packaged).hexdigest
       sdk, triple, = PLATFORMS.fetch(platform)
       sdk_path = capture('xcrun', '--sdk', sdk, '--show-sdk-path').strip
-      run('xcrun', 'clang', '-target', triple, '-isysroot', sdk_path, '-fsyntax-only', '-x', 'objective-c', '-F' + BUILD + '/frameworks/' + platform, '-include', 'libpag/libpag.h', '/dev/null')
+      headers = File.dirname(packaged) + "/" + entry.fetch("HeadersPath")
+      abort "Module map must be namespaced" if File.exist?(headers + "/module.modulemap")
+      abort "Missing namespaced module map" unless File.file?(headers + "/libpag/module.modulemap")
+      run("xcrun", "clang", "-target", triple, "-isysroot", sdk_path, "-fsyntax-only", "-x", "objective-c", "-I" + headers, "-include", "libpag/pag/c/pag.h", "/dev/null")
       arch = capture('xcrun', 'lipo', '-archs', binary).strip
       abort 'Unexpected architecture' unless arch == 'arm64'
       commands = capture('xcrun', 'otool', '-l', binary)

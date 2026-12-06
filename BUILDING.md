@@ -27,8 +27,12 @@ promise of full compatibility with every upstream asset or API.
 
 ## Outputs and validation
 
-Three static framework slices are packaged: macOS arm64 (12+), iOS arm64 (15+)
+Three static-library slices are packaged: macOS arm64 (12+), iOS arm64 (15+)
 and iOS Simulator arm64 (15+). No Intel slice or other Apple platform is included.
+Each slice contains `libpag.a` and `Headers/libpag/module.modulemap`, with the C API
+under `Headers/libpag/pag/c/`. Like libsrt and libdatachannel, the module map lives
+inside a library-specific header directory rather than at the shared header root.
+No framework bundle or umbrella header is required. Swift clients keep `import PAG`.
 Release optimization is enabled; libpag/tgfx objects retain DWARF information.
 Consumers must preserve their own app dSYM for symbolication. No standalone dSYM
 is produced for the static archive; dependency objects may provide less detail.
